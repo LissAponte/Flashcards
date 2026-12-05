@@ -426,3 +426,58 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+## ------------------------------------------------------------------
+## .NET / C# extras (on top of the Visual Studio template above)
+## ------------------------------------------------------------------
+
+# Build output and caches (any project, any depth)
+**/[Bb]in/
+**/[Oo]bj/
+**/out/
+*.cache
+project.assets.json
+project.nuget.cache
+*.nuget.dgspec.json
+*.nuget.g.props
+*.nuget.g.targets
+
+# NuGet local packages
+.nuget/
+packages/
+
+# Test output and coverage
+**/TestResults/
+coverage/
+*.coverage
+*.coveragexml
+coverage*.json
+coverage*.xml
+coverage*.info
+
+# User-specific IDE files
+*.user
+*.suo
+*.userprefs
+.vs/
+.idea/
+*.sln.iml
+*.DotSettings.user
+
+# Local app data / secrets
+appsettings.*.local.json
+*.local.json
+secrets.json
+.env
+*.db
+*.db-shm
+*.db-wal
+src/Flashcards.Web/wwwroot/data/*.json
+
+# OS files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+._*
