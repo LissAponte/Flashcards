@@ -1,7 +1,65 @@
 @page "/history"
+@inject FlashcardService Flashcards
 
-<PageTitle>History</PageTitle>
+<PageTitle>History · Flashcards</PageTitle>
 
-<h1>History</h1>
+<div class="page-head">
+    <h1>Study history</h1>
+    @if (_sessions.Count > 0)
+    {
+        <button class="btn danger" @onclick="() => _confirmClear = true">Clear history</button>
+    }
+</div>
 
-<p>Placeholder: past study sessions and scores.</p>
+@if (_confirmClear)
+{
+    <div class="errors">
+        Delete all @_sessions.Count study sessions? Card stats are kept. This can't be undone.
+        <div class="btn-row" style="margin-top:.5rem">
+            <button class="btn danger small" @onclick="Clear">Yes, clear</button>
+            <button class="btn secondary small" @onclick="() => _confirmClear = false">Cancel</button>
+        </div>
+    </div>
+}
+
+<div class="panel">
+    @if (_sessions.Count == 0)
+    {
+        <div class="empty">No study sessions yet.</div>
+    }
+    else
+    {
+        <table>
+            <thead>
+                <tr><th>Date</th><th>Deck</th><th>Cards</th><th>Correct</th><th>Score</th><th>Time</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var s in _sessions)
+                {
+                    <tr>
+                        <td>@s.StartedAt.ToString("MMM d, yyyy h:mm tt")</td>
+                        <td>@s.DeckName</td>
+                        <td>@s.CardsStudied</td>
+                        <td>@s.CorrectAnswers</td>
+                        <td>@s.Score%</td>
+                        <td>@s.Duration.ToString(@"m\:ss")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<StudySession> _sessions = Array.Empty<StudySession>();
+    private bool _confirmClear;
+
+    protected override void OnInitialized() => _sessions = Flashcards.GetSessions();
+
+    private void Clear()
+    {
+        Flashcards.ClearHistory();
+        _sessions = Flashcards.GetSessions();
+        _confirmClear = false;
+    }
+}

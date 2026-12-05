@@ -1,7 +1,336 @@
 @page "/decks"
+@page "/decks/{DeckId:guid}"
+@inject FlashcardService Flashcards
+@inject NavigationManager Nav
 
-<PageTitle>Decks</PageTitle>
+<PageTitle>Decks · Flashcards</PageTitle>
 
-<h1>Decks</h1>
+<div class="grid-2">
+    @* ───────────── Left: deck list + new deck ───────────── *@
+    <div>
+        <div class="panel">
+            <h2>Decks</h2>
+            @if (_decks.Count == 0)
+            {
+                <p class="subtle">No decks yet.</p>
+            }
+            <ul class="deck-list">
+                @foreach (var deck in _decks)
+                {
+                    <li class="@(deck.Id == DeckId ? "selected" : "")" @onclick="() => OpenDeck(deck.Id)">
+                        <span class="dot" style="background:@deck.Color"></span>
+                        <div>
+                            <div class="name">@deck.Name</div>
+                            <div class="subtle">@deck.TotalCards cards · @deck.Accuracy% accuracy</div>
+                        </div>
+                    </li>
+                }
+            </ul>
+        </div>
 
-<p>Placeholder: list, create, and edit decks.</p>
+        <div class="panel">
+            <h3>@(_editingDeck ? "Edit deck" : "New deck")</h3>
+            <label for="deck-name">Name</label>
+            <input id="deck-name" @bind="_deckName" maxlength="100" />
+            <label for="deck-desc">Description</label>
+            <input id="deck-desc" @bind="_deckDescription" maxlength="300" />
+            <label for="deck-color">Color</label>
+            <input id="deck-color" type="color" @bind="_deckColor" style="height:2.4rem;padding:.2rem" />
+            @if (_deckError != null)
+            {
+                <div class="errors">@_deckError</div>
+            }
+            <div class="btn-row" style="margin-top:.9rem">
+                <button class="btn" @onclick="SaveDeck">@(_editingDeck ? "Save deck" : "Create deck")</button>
+                @if (_editingDeck)
+                {
+                    <button class="btn secondary" @onclick="ResetDeckForm">Cancel</button>
+                }
+            </div>
+        </div>
+    </div>
+
+    @* ───────────── Right: selected deck ───────────── *@
+    <div>
+        @if (_selected == null)
+        {
+            <div class="panel empty">Select a deck on the left, or create a new one.</div>
+        }
+        else
+        {
+            <div class="panel">
+                <div class="page-head" style="margin-bottom:.5rem">
+                    <div>
+                        <h1>@_selected.Name</h1>
+                        <p class="subtle">@_selected.Description</p>
+                    </div>
+                    <div class="btn-row">
+                        @if (_selected.TotalCards > 0)
+                        {
+                            <a class="btn" href="@($"/study/{_selected.Id}")">▶ Study</a>
+                        }
+                        <button class="btn secondary" @onclick="StartEditDeck">Edit</button>
+                        <button class="btn danger" @onclick="() => _confirmDelete = true">Delete</button>
+                    </div>
+                </div>
+                @if (_confirmDelete)
+                {
+                    <div class="errors">
+                        Delete <strong>@_selected.Name</strong> and its @_selected.TotalCards cards? This can't be undone.
+                        <div class="btn-row" style="margin-top:.5rem">
+                            <button class="btn danger small" @onclick="DeleteDeck">Yes, delete</button>
+                            <button class="btn secondary small" @onclick="() => _confirmDelete = false">Cancel</button>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            @* ───── Add / edit card form ───── *@
+            <div class="panel">
+                <h2>@(_editingCardId.HasValue ? "Edit card" : "Add a card")</h2>
+
+                <label for="card-type">Card type</label>
+                @* Options come from the registered creators (Factory Method), not a hard-coded list. *@
+                <select id="card-type" @bind="_input.Type">
+                    @foreach (var creator in Flashcards.CardCreators)
+                    {
+                        <option value="@creator.Type">@creator.DisplayName</option>
+                    }
+                </select>
+                <div class="hint">@Flashcards.GetCreator(_input.Type).Description</div>
+
+                <label for="card-q">@(_input.Type == CardType.TrueFalse ? "Statement" : "Question")</label>
+                <textarea id="card-q" @bind="_input.Question" maxlength="500"></textarea>
+
+                @* The only type-specific part of the UI: each card type needs different inputs. *@
+                @switch (_input.Type)
+                {
+                    case CardType.TrueFalse:
+                        <label for="card-tf">This statement is…</label>
+                        <select id="card-tf" @bind="_input.Answer">
+                            <option value="">— choose —</option>
+                            <option value="True">True</option>
+                            <option value="False">False</option>
+                        </select>
+                        break;
+
+                    case CardType.MultipleChoice:
+                        <label for="card-a">Correct answer</label>
+                        <input id="card-a" @bind="_input.Answer" maxlength="1000" />
+                        <label for="card-wrong">Wrong options (one per line)</label>
+                        <textarea id="card-wrong" @bind="_input.WrongOptionsText"></textarea>
+                        break;
+
+                    default:
+                        <label for="card-a">Answer</label>
+                        <textarea id="card-a" @bind="_input.Answer" maxlength="1000"></textarea>
+                        break;
+                }
+
+                <div class="row">
+                    <div>
+                        <label for="card-diff">Difficulty</label>
+                        <select id="card-diff" @bind="_input.Difficulty">
+                            @foreach (var d in Enum.GetValues<DifficultyLevel>())
+                            {
+                                <option value="@d">@d</option>
+                            }
+                        </select>
+                    </div>
+                    <div>
+                        <label for="card-tags">Tags</label>
+                        <input id="card-tags" @bind="_input.Tags" placeholder="e.g. chapter1, vocab" />
+                    </div>
+                </div>
+
+                @if (_cardErrors.Count > 0)
+                {
+                    <div class="errors">
+                        <ul>@foreach (var e in _cardErrors) { <li>@e</li> }</ul>
+                    </div>
+                }
+                <div class="btn-row" style="margin-top:.9rem">
+                    <button class="btn" @onclick="SaveCard">@(_editingCardId.HasValue ? "Save card" : "Add card")</button>
+                    @if (_editingCardId.HasValue)
+                    {
+                        <button class="btn secondary" @onclick="() => ResetCardForm()">Cancel</button>
+                    }
+                </div>
+            </div>
+
+            @* ───── Card list ───── *@
+            <div class="panel">
+                <h2>Cards (@_selected.TotalCards)</h2>
+                @if (_selected.TotalCards == 0)
+                {
+                    <p class="subtle">No cards yet. Add one above.</p>
+                }
+                <div class="card-list">
+                    @foreach (var card in _selected.Cards)
+                    {
+                        <div class="card-row">
+                            <div>
+                                <div class="q">@card.Question</div>
+                                <div class="a">Answer: @card.Answer</div>
+                                @if (card.ExtraDetails is { } extra)
+                                {
+                                    <div class="a">@extra</div>
+                                }
+                                <div class="meta">
+                                    <CardTypeBadge Card="card" />
+                                    <span class="badge @card.Difficulty.ToString().ToLowerInvariant()">@card.Difficulty</span>
+                                    @foreach (var tag in card.GetTagList())
+                                    {
+                                        <span class="badge tag">@tag</span>
+                                    }
+                                    @if (card.TimesReviewed > 0)
+                                    {
+                                        <span class="subtle">@card.AccuracyRate% of @card.TimesReviewed reviews</span>
+                                    }
+                                </div>
+                            </div>
+                            <div class="btn-row" style="align-items:start">
+                                <button class="btn secondary small" @onclick="() => StartEditCard(card)">Edit</button>
+                                <button class="btn danger small" @onclick="() => DeleteCard(card.Id)">Delete</button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public Guid? DeckId { get; set; }
+
+    private IReadOnlyList<Deck> _decks = Array.Empty<Deck>();
+    private Deck? _selected;
+
+    // Deck form
+    private bool _editingDeck;
+    private string _deckName = "";
+    private string _deckDescription = "";
+    private string _deckColor = "#5E4690";
+    private string? _deckError;
+    private bool _confirmDelete;
+
+    // Card form
+    private CardInput _input = new();
+    private Guid? _editingCardId;
+    private List<string> _cardErrors = new();
+
+    protected override void OnParametersSet()
+    {
+        Reload();
+        ResetCardForm();
+        ResetDeckForm();
+        _confirmDelete = false;
+    }
+
+    private void Reload()
+    {
+        _decks = Flashcards.GetAllDecks();
+        _selected = DeckId.HasValue ? Flashcards.GetDeck(DeckId.Value) : null;
+    }
+
+    // ───── Deck actions ─────
+
+    private void OpenDeck(Guid id) => Nav.NavigateTo($"/decks/{id}");
+
+    private void SaveDeck()
+    {
+        try
+        {
+            if (_editingDeck && _selected != null)
+            {
+                Flashcards.UpdateDeck(_selected.Id, _deckName, _deckDescription, _deckColor);
+                ResetDeckForm();
+                Reload();
+            }
+            else
+            {
+                var deck = Flashcards.AddDeck(_deckName, _deckDescription, _deckColor);
+                Nav.NavigateTo($"/decks/{deck.Id}");
+            }
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            _deckError = ex.Message;
+        }
+    }
+
+    private void StartEditDeck()
+    {
+        if (_selected == null) return;
+        _editingDeck = true;
+        _deckName = _selected.Name;
+        _deckDescription = _selected.Description;
+        _deckColor = _selected.Color;
+        _deckError = null;
+    }
+
+    private void ResetDeckForm()
+    {
+        _editingDeck = false;
+        _deckName = _deckDescription = "";
+        _deckColor = "#5E4690";
+        _deckError = null;
+    }
+
+    private void DeleteDeck()
+    {
+        if (_selected == null) return;
+        Flashcards.DeleteDeck(_selected.Id);
+        Nav.NavigateTo("/decks");
+    }
+
+    // ───── Card actions ─────
+
+    private void SaveCard()
+    {
+        if (_selected == null) return;
+        try
+        {
+            // The service hands _input to the right creator; this page never builds a card itself.
+            if (_editingCardId.HasValue)
+                Flashcards.UpdateCard(_selected.Id, _editingCardId.Value, _input);
+            else
+                Flashcards.AddCard(_selected.Id, _input);
+
+            ResetCardForm(keepType: true);
+            Reload();
+        }
+        catch (CardValidationException ex)
+        {
+            _cardErrors = ex.Errors.ToList();
+        }
+        catch (InvalidOperationException ex)
+        {
+            _cardErrors = new() { ex.Message };
+        }
+    }
+
+    private void StartEditCard(Flashcard card)
+    {
+        _editingCardId = card.Id;
+        _input = card.ToInput(); // each card type copies its own fields back into the form
+        _cardErrors.Clear();
+    }
+
+    private void DeleteCard(Guid cardId)
+    {
+        if (_selected == null) return;
+        Flashcards.DeleteCard(_selected.Id, cardId);
+        if (_editingCardId == cardId) ResetCardForm();
+        Reload();
+    }
+
+    private void ResetCardForm(bool keepType = false)
+    {
+        var type = keepType ? _input.Type : CardType.Basic;
+        _input = new CardInput { Type = type };
+        _editingCardId = null;
+        _cardErrors = new();
+    }
+}

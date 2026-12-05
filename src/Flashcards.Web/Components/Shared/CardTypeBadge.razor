@@ -1,0 +1,6 @@
+@* Small colored label showing a card's type. Works for any Flashcard subclass. *@
+<span class="badge type-@Card.Type.ToString().ToLowerInvariant()">@Card.TypeLabel</span>
+
+@code {
+    [Parameter, EditorRequired] public Flashcard Card { get; set; } = default!;
+}

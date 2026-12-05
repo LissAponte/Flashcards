@@ -1,9 +1,18 @@
 namespace Flashcards.Web.Models;
 
-/// <summary>
-/// One study run through a deck, with score and timing.
-/// </summary>
+/// <summary>One run through a deck: when, how many cards, how many correct.</summary>
 public class StudySession
 {
-    // TODO: add properties
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid DeckId { get; set; }
+    public string DeckName { get; set; } = string.Empty;
+    public DateTime StartedAt { get; set; } = DateTime.Now;
+    public DateTime? EndedAt { get; set; }
+    public int CardsStudied { get; set; }
+    public int CorrectAnswers { get; set; }
+
+    public TimeSpan Duration => EndedAt.HasValue ? EndedAt.Value - StartedAt : TimeSpan.Zero;
+
+    public double Score =>
+        CardsStudied == 0 ? 0 : Math.Round((double)CorrectAnswers / CardsStudied * 100, 1);
 }

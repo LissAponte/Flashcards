@@ -1,6 +1,18 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
 
-@Body
+<header class="topbar">
+    <a class="brand" href="/">🃏 Flashcards</a>
+    <nav>
+        <NavLink href="/" Match="NavLinkMatch.All">Dashboard</NavLink>
+        <NavLink href="/decks">Decks</NavLink>
+        <NavLink href="/search">Search</NavLink>
+        <NavLink href="/history">History</NavLink>
+    </nav>
+</header>
+
+<main class="page">
+    @Body
+</main>
 
 <div id="blazor-error-ui" data-nosnippet>
     An unhandled error has occurred.

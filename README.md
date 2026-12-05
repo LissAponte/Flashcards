@@ -1,6 +1,6 @@
 # Flashcards
 
-CSC360 final project: a flashcard study app written in C# with ASP.NET Core Blazor (.NET 9).
+CSC360 final project: a flashcard study app in C# (ASP.NET Core Blazor, .NET 9) that demonstrates three design patterns.
 
 ## Description
 
@@ -8,48 +8,54 @@ Users can create decks of question/answer flashcards, study them one card at a t
 answers right or wrong, and see their progress over time. It builds on an earlier CSC160
 flashcard app, rebuilt here with a cleaner structure, a test project, and room to grow.
 
+## Design patterns
+
+The final project shows one design pattern from each category.
+
+| Category    | Pattern            | Where it's used                                                   | Write-up |
+|-------------|--------------------|-------------------------------------------------------------------|----------|
+| Creational  | **Factory Method** | Creating Basic, Multiple Choice and True/False flashcards         | [docs/01-factory-method.md](docs/01-factory-method.md) |
+| Structural  | *(coming next)*    |                                                                   |          |
+| Behavioral  | *(coming next)*    |                                                                   |          |
+
+## Features
+
+- **Decks:** create, edit and delete; name, description, color.
+- **Three card types:** Basic (flip and self-grade), Multiple Choice, True/False, each with difficulty and tags.
+- **Study mode:** cards shuffled; choice cards check your answer, and you can review missed cards at the end.
+- **Search:** by text, card type, difficulty or tag.
+- **History and dashboard:** past sessions, scores, accuracy, and cards by type.
+- **Sample deck:** on first run, the app creates a sample deck with every card type.
+
+Data is saved as JSON in `%LOCALAPPDATA%\FlashcardsFinal\` (`decks.json`, `sessions.json`).
+To start over, delete that folder.
+
 ## Project structure
 
 ```
 Flashcards/
 ├── Flashcards.sln
+├── docs/                          Design pattern write-ups
 ├── src/
-│   └── Flashcards.Web/            Blazor Web App (interactive server rendering)
-│       ├── Components/            UI ("Views")
-│       │   ├── Layout/            Shared layout and navigation
-│       │   └── Pages/             Home, Decks, Study, Search, History, Login, Register
-│       ├── Controllers/           (planned) Web API endpoints for decks and cards
-│       ├── Data/                  (planned) Data access / storage
-│       ├── Models/                Flashcard, Deck, StudySession, UserAccount
-│       ├── Services/              FlashcardService, UserService (business logic)
-│       ├── wwwroot/               Static files (CSS, images, local data)
-│       └── Program.cs             App startup and dependency injection
+│   └── Flashcards.Web/            Blazor Web App (.NET 9, interactive server)
+│       ├── Components/
+│       │   ├── Layout/            Top navigation
+│       │   ├── Pages/             Dashboard, Decks, Study, Search, History
+│       │   └── Shared/            Small reusable components
+│       ├── Factories/             Factory Method: CardCreator + one creator per card type
+│       ├── Models/                Flashcard (abstract) + BasicCard, MultipleChoiceCard, TrueFalseCard, Deck, ...
+│       ├── Services/              FlashcardService (business logic)
+│       ├── Data/                  JsonDataStore (saving/loading)
+│       ├── Controllers/           (reserved for a future API)
+│       └── Program.cs             Startup + dependency injection
 └── tests/
-    └── Flashcards.Tests/          xUnit tests
-        ├── Models/
-        └── Services/
+    └── Flashcards.Tests/          xUnit tests (Factories/, Services/)
 ```
 
-Files under `Models/`, `Services/`, and `Components/Pages/` are currently placeholders.
+## Future plans
 
-## Planned features
-
-- **Accounts:** register and log in; each user has their own decks.
-- **Decks:** create, rename, delete; color theme and description.
-- **Cards:** question, answer, difficulty (Easy/Medium/Hard), tags.
-- **Study mode:** flip cards, mark right/wrong, shuffle, filter by difficulty.
-- **Search:** find cards by text or tag.
-- **History:** past study sessions with score and duration; accuracy per card and deck.
-
-## Implementation notes / future plans
-
-- Start with JSON file storage (System.IO + System.Text.Json), then consider moving to a
-  database (SQLite with Entity Framework Core) in `Data/`.
-- Hash passwords (never store plain text).
-- Register services with dependency injection in `Program.cs`.
-- Use LINQ for searching, filtering, and statistics.
-- Add unit tests for models and services as features are built.
-- Optional: expose a small REST API through `Controllers/`.
+- Add the Structural and Behavioral patterns (see the table above).
+- Optional: user accounts (login/register), a SQLite database, and a REST API in `Controllers/`.
 
 ## Running
 

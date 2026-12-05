@@ -1,7 +1,82 @@
 @page "/search"
+@inject FlashcardService Flashcards
 
-<PageTitle>Search</PageTitle>
+<PageTitle>Search · Flashcards</PageTitle>
 
-<h1>Search</h1>
+<h1>Search cards</h1>
 
-<p>Placeholder: search cards by text or tag.</p>
+<div class="panel">
+    <div class="row" style="grid-template-columns:2fr 1fr 1fr 1fr">
+        <div>
+            <label for="s-text">Text</label>
+            <input id="s-text" @bind="_text" @bind:event="oninput" @bind:after="Run" placeholder="Search questions and answers" />
+        </div>
+        <div>
+            <label for="s-type">Type</label>
+            <select id="s-type" @bind="_type" @bind:after="Run">
+                <option value="">Any</option>
+                @foreach (var c in Flashcards.CardCreators)
+                {
+                    <option value="@c.Type">@c.DisplayName</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label for="s-diff">Difficulty</label>
+            <select id="s-diff" @bind="_difficulty" @bind:after="Run">
+                <option value="">Any</option>
+                @foreach (var d in Enum.GetValues<DifficultyLevel>())
+                {
+                    <option value="@d">@d</option>
+                }
+            </select>
+        </div>
+        <div>
+            <label for="s-tag">Tag</label>
+            <select id="s-tag" @bind="_tag" @bind:after="Run">
+                <option value="">Any</option>
+                @foreach (var t in _tags)
+                {
+                    <option value="@t">@t</option>
+                }
+            </select>
+        </div>
+    </div>
+</div>
+
+<div class="panel">
+    <h2>@_results.Count result@(_results.Count == 1 ? "" : "s")</h2>
+    <div class="card-list">
+        @foreach (var (deck, card) in _results)
+        {
+            <div class="card-row">
+                <div>
+                    <div class="q">@card.Question</div>
+                    <div class="a">Answer: @card.Answer</div>
+                    <div class="meta">
+                        <CardTypeBadge Card="card" />
+                        <span class="badge @card.Difficulty.ToString().ToLowerInvariant()">@card.Difficulty</span>
+                        <span class="subtle">in <a href="@($"/decks/{deck.Id}")">@deck.Name</a></span>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private string _text = "";
+    private CardType? _type;
+    private DifficultyLevel? _difficulty;
+    private string _tag = "";
+    private IReadOnlyList<string> _tags = Array.Empty<string>();
+    private IReadOnlyList<(Deck Deck, Flashcard Card)> _results = Array.Empty<(Deck, Flashcard)>();
+
+    protected override void OnInitialized()
+    {
+        _tags = Flashcards.GetAllTags();
+        Run();
+    }
+
+    private void Run() => _results = Flashcards.SearchCards(_text, _type, _difficulty, _tag);
+}

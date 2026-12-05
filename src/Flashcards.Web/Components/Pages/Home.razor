@@ -1,7 +1,63 @@
 @page "/"
+@inject FlashcardService Flashcards
 
-<PageTitle>Flashcards</PageTitle>
+<PageTitle>Dashboard · Flashcards</PageTitle>
 
-<h1>Flashcards</h1>
+<div class="page-head">
+    <h1>Dashboard</h1>
+    <a class="btn" href="/decks">Go to decks →</a>
+</div>
 
-<p>Study app: build decks, quiz yourself, and track progress. (Under construction.)</p>
+<div class="stats">
+    <div class="panel stat"><b>@_stats.TotalDecks</b><span>Decks</span></div>
+    <div class="panel stat"><b>@_stats.TotalCards</b><span>Cards</span></div>
+    <div class="panel stat"><b>@_stats.TotalReviews</b><span>Reviews</span></div>
+    <div class="panel stat"><b>@_stats.OverallAccuracy%</b><span>Accuracy</span></div>
+</div>
+
+<div class="row">
+    <div class="panel">
+        <h2>Cards by type</h2>
+        @* The card types come from the registered creators, so a new type shows up here automatically. *@
+        <table>
+            <tbody>
+                @foreach (var creator in Flashcards.CardCreators)
+                {
+                    <tr>
+                        <td>@creator.DisplayName</td>
+                        <td>@_stats.CardsByType.GetValueOrDefault(creator.DisplayName)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="panel">
+        <h2>Recent sessions</h2>
+        @if (_stats.RecentSessions.Count == 0)
+        {
+            <p class="subtle">No study sessions yet. Pick a deck and press Study.</p>
+        }
+        else
+        {
+            <table>
+                <tbody>
+                    @foreach (var s in _stats.RecentSessions)
+                    {
+                        <tr>
+                            <td>@s.DeckName</td>
+                            <td>@s.CorrectAnswers / @s.CardsStudied</td>
+                            <td>@s.Score%</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </div>
+</div>
+
+@code {
+    private DashboardStats _stats = new();
+
+    protected override void OnInitialized() => _stats = Flashcards.GetDashboardStats();
+}
