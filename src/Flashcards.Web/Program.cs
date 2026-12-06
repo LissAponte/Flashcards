@@ -2,6 +2,7 @@ using Flashcards.Web.Components;
 using Flashcards.Web.Data;
 using Flashcards.Web.Factories;
 using Flashcards.Web.Services;
+using Flashcards.Web.Strategies;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,8 +13,18 @@ builder.Services.AddSingleton<CardCreator, BasicCardCreator>();
 builder.Services.AddSingleton<CardCreator, MultipleChoiceCardCreator>();
 builder.Services.AddSingleton<CardCreator, TrueFalseCardCreator>();
 
+// ── Strategy: register every study-order algorithm ───────────────────────
+// The Study page receives all of them as IEnumerable<IStudyOrderStrategy> and
+// lists them in its "Order" dropdown. The first one registered is the default.
+// To add a new order: write one class that implements IStudyOrderStrategy, add ONE line here.
+builder.Services.AddSingleton<IStudyOrderStrategy, ShuffleStrategy>(_ => new ShuffleStrategy());
+builder.Services.AddSingleton<IStudyOrderStrategy, InOrderStrategy>();
+builder.Services.AddSingleton<IStudyOrderStrategy, HardestFirstStrategy>();
+builder.Services.AddSingleton<IStudyOrderStrategy, NeedsReviewFirstStrategy>();
+
 // ── Storage: JSON files in %LOCALAPPDATA%\FlashcardsFinal ────────────────
-var dataDir = Path.Combine(
+// (Can be changed with the "DataDirectory" setting, e.g. to keep demo data separate.)
+var dataDir = builder.Configuration["DataDirectory"] ?? Path.Combine(
     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FlashcardsFinal");
 builder.Services.AddSingleton(new JsonDataStore(dataDir));
 

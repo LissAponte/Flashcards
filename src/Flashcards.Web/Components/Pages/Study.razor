@@ -1,5 +1,6 @@
 @page "/study/{DeckId:guid}"
 @inject FlashcardService Flashcards
+@inject IEnumerable<IStudyOrderStrategy> Strategies
 
 <PageTitle>Study · Flashcards</PageTitle>
 
@@ -10,25 +11,25 @@
         Deck not found. <a href="/decks">Back to decks</a>
     </div>
 }
-else if (_cards.Count == 0)
+else if (_queue.Count == 0)
 {
     <div class="panel empty">
         This deck has no cards yet. <a href="@($"/decks/{_deck.Id}")">Add some</a>
     </div>
 }
-else if (_finished)
+else if (_queue.IsFinished)
 {
     @* ───────────── Results ───────────── *@
     <div class="panel" style="text-align:center">
         <h1>Session complete</h1>
-        <p class="subtle">@_deck.Name</p>
+        <p class="subtle">@_deck.Name · @_queue.Strategy.Name</p>
         <div class="stats" style="grid-template-columns:repeat(3,1fr)">
             <div class="stat"><b>@_session.CardsStudied</b><span>Cards</span></div>
             <div class="stat"><b>@_session.CorrectAnswers</b><span>Correct</span></div>
             <div class="stat"><b>@_session.Score%</b><span>Score</span></div>
         </div>
         <div class="btn-row" style="justify-content:center">
-            <button class="btn" @onclick="Restart">Study again</button>
+            <button class="btn" @onclick="StartSession">Study again</button>
             <a class="btn secondary" href="@($"/decks/{_deck.Id}")">Back to deck</a>
         </div>
     </div>
@@ -50,20 +51,38 @@ else if (_finished)
 }
 else
 {
+    @* ───────────── Study order (Strategy) ───────────── *@
+    <div class="order-bar">
+        <label for="order">Order</label>
+        @* The options come from the registered strategies, not a hard-coded list. *@
+        <select id="order" value="@_queue.Strategy.Name" @onchange="e => ChangeOrder(e.Value?.ToString())">
+            @foreach (var s in Strategies)
+            {
+                <option value="@s.Name">@s.Name</option>
+            }
+        </select>
+        <span class="hint">@_queue.Strategy.Description Changing it restarts the session.</span>
+    </div>
+
     @* ───────────── Current card ───────────── *@
-    <div class="progress"><div style="width:@(_index * 100 / _cards.Count)%"></div></div>
-    <div class="subtle">Card @(_index + 1) of @_cards.Count · @_session.CorrectAnswers correct</div>
+    var card = _queue.Current!;
+
+    <div class="progress"><div style="width:@(_queue.PercentComplete)%"></div></div>
+    <div class="subtle">Card @(_queue.Position + 1) of @_queue.Count · @_session.CorrectAnswers correct</div>
 
     <div class="panel flashcard">
-        <div class="label"><CardTypeBadge Card="Current" /></div>
-        <div class="question">@Current.Question</div>
+        <div class="label">
+            <CardTypeBadge Card="card" />
+            <span class="badge @card.Difficulty.ToString().ToLowerInvariant()">@card.Difficulty</span>
+        </div>
+        <div class="question">@card.Question</div>
 
         @if (_choices.Count == 0)
         {
             @* Flip-style card (e.g. Basic): reveal, then grade yourself *@
             @if (_revealed)
             {
-                <div class="answer">@Current.Answer</div>
+                <div class="answer">@card.Answer</div>
             }
         }
         else
@@ -72,14 +91,14 @@ else
             <div class="choices">
                 @foreach (var choice in _choices)
                 {
-                    <button class="choice @ChoiceClass(choice)" disabled="@(_picked != null)"
+                    <button class="choice @ChoiceClass(card, choice)" disabled="@(_picked != null)"
                             @onclick="() => Pick(choice)">@choice</button>
                 }
             </div>
             @if (_picked != null)
             {
                 <div class="feedback @(_lastCorrect ? "good" : "bad")">
-                    @(_lastCorrect ? "Correct!" : $"Not quite. The answer is: {Current.Answer}")
+                    @(_lastCorrect ? "Correct!" : $"Not quite. The answer is: {card.Answer}")
                 </div>
             }
         }
@@ -107,9 +126,10 @@ else
     [Parameter] public Guid DeckId { get; set; }
 
     private Deck? _deck;
-    private List<Flashcard> _cards = new();
-    private int _index;
-    private Flashcard Current => _cards[_index];
+
+    // STRATEGY PATTERN — the page owns a Context (StudyQueue) and hands it a strategy.
+    // The page never sorts cards itself.
+    private StudyQueue _queue = default!;
 
     private IReadOnlyList<string> _choices = Array.Empty<string>();
     private bool _revealed;      // flip-style cards
@@ -118,22 +138,32 @@ else
 
     private StudySession _session = new();
     private readonly List<Flashcard> _missed = new();
-    private bool _finished;
+    private bool _sessionSaved;
 
     protected override void OnParametersSet()
     {
         _deck = Flashcards.GetDeck(DeckId);
-        Restart();
+        _queue = new StudyQueue(Strategies.First());   // default: the first registered strategy
+        StartSession();
     }
 
-    private void Restart()
+    /// <summary>Swaps the ordering algorithm at runtime (Strategy pattern) and starts over.</summary>
+    private void ChangeOrder(string? strategyName)
+    {
+        var strategy = Strategies.FirstOrDefault(s => s.Name == strategyName);
+        if (strategy == null) return;
+
+        _queue.SetStrategy(strategy);
+        StartSession();
+    }
+
+    private void StartSession()
     {
         if (_deck == null) return;
-        _cards = _deck.Cards.OrderBy(_ => Random.Shared.Next()).ToList();
-        _session = new StudySession { DeckId = _deck.Id, DeckName = _deck.Name };
+        _queue.Load(_deck.Cards);   // the queue applies whichever strategy it holds
+        _session = new StudySession { DeckId = _deck.Id, DeckName = _deck.Name, OrderName = _queue.Strategy.Name };
         _missed.Clear();
-        _finished = false;
-        _index = 0;
+        _sessionSaved = false;
         ShowCard();
     }
 
@@ -142,13 +172,13 @@ else
         _revealed = false;
         _picked = null;
         // Ask the card (whatever type it is) which choices to show — no type checks needed.
-        _choices = _cards.Count > 0 ? Current.GetChoices() : Array.Empty<string>();
+        _choices = _queue.Current?.GetChoices() ?? Array.Empty<string>();
     }
 
     private void Pick(string choice)
     {
         _picked = choice;
-        _lastCorrect = Current.CheckAnswer(choice); // each card type checks answers its own way
+        _lastCorrect = _queue.Current!.CheckAnswer(choice); // each card type checks answers its own way
         Record(_lastCorrect);
     }
 
@@ -160,30 +190,30 @@ else
 
     private void Record(bool correct)
     {
-        Flashcards.RecordAnswer(_deck!.Id, Current.Id, correct);
+        var card = _queue.Current!;
+        Flashcards.RecordAnswer(_deck!.Id, card.Id, correct);
         _session.CardsStudied++;
         if (correct) _session.CorrectAnswers++;
-        else _missed.Add(Current);
+        else _missed.Add(card);
     }
 
     private void Next()
     {
-        if (_index + 1 < _cards.Count)
+        if (_queue.MoveNext())
         {
-            _index++;
             ShowCard();
         }
-        else
+        else if (!_sessionSaved)
         {
-            _finished = true;
+            _sessionSaved = true;
             Flashcards.SaveSession(_session);
         }
     }
 
-    private string ChoiceClass(string choice)
+    private string ChoiceClass(Flashcard card, string choice)
     {
         if (_picked == null) return "";
-        if (Current.CheckAnswer(choice)) return "correct";
+        if (card.CheckAnswer(choice)) return "correct";
         return choice == _picked ? "wrong" : "";
     }
 }

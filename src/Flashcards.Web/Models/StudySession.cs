@@ -6,6 +6,9 @@ public class StudySession
     public Guid Id { get; set; } = Guid.NewGuid();
     public Guid DeckId { get; set; }
     public string DeckName { get; set; } = string.Empty;
+
+    /// <summary>Name of the study-order strategy used (e.g. "Hardest first").</summary>
+    public string OrderName { get; set; } = string.Empty;
     public DateTime StartedAt { get; set; } = DateTime.Now;
     public DateTime? EndedAt { get; set; }
     public int CardsStudied { get; set; }

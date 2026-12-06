@@ -167,6 +167,18 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #b9a8e0; border-c
 
 /* ---------- Study ---------- */
 .study { max-width: 640px; margin: 0 auto; }
+.order-bar {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+}
+.order-bar label { margin: 0; }
+.order-bar select { width: auto; }
+.order-bar .hint { margin: 0; flex-basis: 100%; }
+.flashcard .label { display: flex; gap: .4rem; justify-content: center; }
+
 .progress { height: 8px; background: var(--border); border-radius: 999px; overflow: hidden; margin-bottom: .4rem; }
 .progress > div { height: 100%; background: var(--primary); transition: width .25s; }
 

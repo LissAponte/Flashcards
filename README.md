@@ -16,19 +16,20 @@ The final project shows one design pattern from each category.
 |-------------|--------------------|-------------------------------------------------------------------|----------|
 | Creational  | **Factory Method** | Creating Basic, Multiple Choice and True/False flashcards         | [docs/01-factory-method.md](docs/01-factory-method.md) |
 | Structural  | *(coming next)*    |                                                                   |          |
-| Behavioral  | *(coming next)*    |                                                                   |          |
+| Behavioral  | **Strategy**       | Choosing the study order: Shuffle, In order, Hardest first, Needs review first | [docs/02-strategy.md](docs/02-strategy.md) |
 
 ## Features
 
 - **Decks:** create, edit and delete; name, description, color.
 - **Three card types:** Basic (flip and self-grade), Multiple Choice, True/False, each with difficulty and tags.
-- **Study mode:** cards shuffled; choice cards check your answer, and you can review missed cards at the end.
+- **Study mode:** pick the order (Shuffle, In order, Hardest first, Needs review first); choice cards check your answer, and you can review missed cards at the end.
 - **Search:** by text, card type, difficulty or tag.
 - **History and dashboard:** past sessions, scores, accuracy, and cards by type.
 - **Sample deck:** on first run, the app creates a sample deck with every card type.
 
 Data is saved as JSON in `%LOCALAPPDATA%\FlashcardsFinal\` (`decks.json`, `sessions.json`).
-To start over, delete that folder.
+To start over, delete that folder. To use a different folder (for example, to keep demo data
+separate), set the `DataDirectory` setting in `appsettings.json` or as an environment variable.
 
 ## Project structure
 
@@ -43,13 +44,14 @@ Flashcards/
 │       │   ├── Pages/             Dashboard, Decks, Study, Search, History
 │       │   └── Shared/            Small reusable components
 │       ├── Factories/             Factory Method: CardCreator + one creator per card type
+│       ├── Strategies/            Strategy: IStudyOrderStrategy, 4 study orders, StudyQueue (context)
 │       ├── Models/                Flashcard (abstract) + BasicCard, MultipleChoiceCard, TrueFalseCard, Deck, ...
 │       ├── Services/              FlashcardService (business logic)
 │       ├── Data/                  JsonDataStore (saving/loading)
 │       ├── Controllers/           (reserved for a future API)
 │       └── Program.cs             Startup + dependency injection
 └── tests/
-    └── Flashcards.Tests/          xUnit tests (Factories/, Services/)
+    └── Flashcards.Tests/          xUnit tests (Factories/, Strategies/, Services/)
 ```
 
 ## Future plans
