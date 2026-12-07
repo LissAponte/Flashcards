@@ -1,5 +1,6 @@
 @page "/decks"
 @page "/decks/{DeckId:guid}"
+@page "/decks/folder/{FolderId:guid}"
 @inject FlashcardService Flashcards
 @inject NavigationManager Nav
 
@@ -9,22 +10,10 @@
     @* ───────────── Left: deck list + new deck ───────────── *@
     <div>
         <div class="panel">
-            <h2>Decks</h2>
-            @if (_decks.Count == 0)
-            {
-                <p class="subtle">No decks yet.</p>
-            }
-            <ul class="deck-list">
-                @foreach (var deck in _decks)
-                {
-                    <li class="@(deck.Id == DeckId ? "selected" : "")" @onclick="() => OpenDeck(deck.Id)">
-                        <span class="dot" style="background:@deck.Color"></span>
-                        <div>
-                            <div class="name">@deck.Name</div>
-                            <div class="subtle">@deck.TotalCards cards · @deck.Accuracy% accuracy</div>
-                        </div>
-                    </li>
-                }
+            <h2>Library</h2>
+            @* Composite: the whole tree is drawn from the root "All decks" folder. *@
+            <ul class="tree root">
+                <LibraryTree Item="_library" SelectedId="SelectedId" />
             </ul>
         </div>
 
@@ -36,6 +25,17 @@
             <input id="deck-desc" @bind="_deckDescription" maxlength="300" />
             <label for="deck-color">Color</label>
             <input id="deck-color" type="color" @bind="_deckColor" style="height:2.4rem;padding:.2rem" />
+            @if (!_editingDeck)
+            {
+                <label for="deck-folder">Folder</label>
+                <select id="deck-folder" @bind="_deckFolderId">
+                    <option value="">(top level)</option>
+                    @foreach (var (id, path) in _folderOptions)
+                    {
+                        <option value="@id">@path</option>
+                    }
+                </select>
+            }
             @if (_deckError != null)
             {
                 <div class="errors">@_deckError</div>
@@ -48,13 +48,125 @@
                 }
             </div>
         </div>
+
+        <div class="panel">
+            <h3>New folder</h3>
+            <label for="folder-name">Name</label>
+            <input id="folder-name" @bind="_folderName" maxlength="60" placeholder="e.g. CSC360" />
+            <label for="folder-parent">Inside</label>
+            <select id="folder-parent" @bind="_folderParentId">
+                <option value="">(top level)</option>
+                @foreach (var (id, path) in _folderOptions)
+                {
+                    <option value="@id">@path</option>
+                }
+            </select>
+            @if (_folderError != null)
+            {
+                <div class="errors">@_folderError</div>
+            }
+            <div class="btn-row" style="margin-top:.9rem">
+                <button class="btn" @onclick="CreateFolder">Create folder</button>
+            </div>
+        </div>
     </div>
 
     @* ───────────── Right: selected deck ───────────── *@
     <div>
-        @if (_selected == null)
+        @if (_selected == null && _folder != null)
         {
-            <div class="panel empty">Select a deck on the left, or create a new one.</div>
+            @* ───── Folder view (works for the root and any folder) ───── *@
+            var isRoot = _folder.Id == FlashcardService.RootId;
+            <div class="panel">
+                <div class="page-head" style="margin-bottom:.5rem">
+                    <div>
+                        <h1>📁 @_folder.Name</h1>
+                        @* These numbers come from the composite adding up everything inside it. *@
+                        <p class="subtle">@Plural(_folder.DeckCount, "deck") · @Plural(_folder.TotalCards, "card") · @_folder.Accuracy% accuracy</p>
+                    </div>
+                    <div class="btn-row">
+                        @if (_folder.TotalCards > 0)
+                        {
+                            <a class="btn" href="@Links.Study(_folder)">▶ Study all</a>
+                        }
+                        @if (!isRoot)
+                        {
+                            <button class="btn secondary" @onclick="StartRenameFolder">Rename</button>
+                            <button class="btn danger" @onclick="() => _confirmDelete = true">Delete</button>
+                        }
+                    </div>
+                </div>
+                @if (_renamingFolder)
+                {
+                    <div class="row" style="align-items:end">
+                        <div>
+                            <label for="folder-rename">New name</label>
+                            <input id="folder-rename" @bind="_folderRename" maxlength="60" />
+                        </div>
+                        <div class="btn-row">
+                            <button class="btn" @onclick="RenameFolder">Save</button>
+                            <button class="btn secondary" @onclick="() => _renamingFolder = false">Cancel</button>
+                        </div>
+                    </div>
+                }
+                @if (_folderError != null && _renamingFolder)
+                {
+                    <div class="errors">@_folderError</div>
+                }
+                @if (_confirmDelete && !isRoot)
+                {
+                    <div class="errors">
+                        Delete the folder <strong>@_folder.Name</strong>? Its decks and sub-folders move up one level.
+                        No cards are deleted.
+                        <div class="btn-row" style="margin-top:.5rem">
+                            <button class="btn danger small" @onclick="DeleteFolder">Yes, delete folder</button>
+                            <button class="btn secondary small" @onclick="() => _confirmDelete = false">Cancel</button>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div class="panel">
+                <h2>Contents</h2>
+                @if (_folder.Children.Count == 0)
+                {
+                    <p class="subtle">This folder is empty. Create a deck or folder and choose this folder for it.</p>
+                }
+                else
+                {
+                    @* Decks and folders listed with the same columns: the table only uses IStudyItem. *@
+                    <table>
+                        <thead>
+                            <tr><th>Name</th><th>Decks</th><th>Cards</th><th>Accuracy</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var child in _folder.Children)
+                            {
+                                <tr>
+                                    <td>
+                                        @if (child.IsFolder) { <span>📁 </span> }
+                                        else { <span class="dot" style="background:@child.Color;display:inline-block"></span> }
+                                        <a href="@Links.Open(child)">@child.Name</a>
+                                    </td>
+                                    <td>@child.DeckCount</td>
+                                    <td>@child.TotalCards</td>
+                                    <td>@child.Accuracy%</td>
+                                    <td>
+                                        @if (child.TotalCards > 0)
+                                        {
+                                            <a class="btn secondary small" href="@Links.Study(child)">Study</a>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        }
+        else if (_selected == null)
+        {
+            <div class="panel empty">Deck or folder not found. <a href="/decks">Back to the library</a></div>
         }
         else
         {
@@ -63,11 +175,21 @@
                     <div>
                         <h1>@_selected.Name</h1>
                         <p class="subtle">@_selected.Description</p>
+                        <div class="move-row">
+                            <label for="deck-move">Folder</label>
+                            <select id="deck-move" value="@(_selected.FolderId?.ToString() ?? "")" @onchange="MoveDeck">
+                                <option value="">(top level)</option>
+                                @foreach (var (id, path) in _folderOptions)
+                                {
+                                    <option value="@id">@path</option>
+                                }
+                            </select>
+                        </div>
                     </div>
                     <div class="btn-row">
                         @if (_selected.TotalCards > 0)
                         {
-                            <a class="btn" href="@($"/study/{_selected.Id}")">▶ Study</a>
+                            <a class="btn" href="@Links.Study(_selected)">▶ Study</a>
                         }
                         <button class="btn secondary" @onclick="StartEditDeck">Edit</button>
                         <button class="btn danger" @onclick="() => _confirmDelete = true">Delete</button>
@@ -203,15 +325,28 @@
 
 @code {
     [Parameter] public Guid? DeckId { get; set; }
+    [Parameter] public Guid? FolderId { get; set; }
 
-    private IReadOnlyList<Deck> _decks = Array.Empty<Deck>();
-    private Deck? _selected;
+    private DeckFolder _library = new();            // root of the Composite tree
+    private IReadOnlyList<(Guid Id, string Path)> _folderOptions = Array.Empty<(Guid, string)>();
+    private Deck? _selected;                         // a deck is open, or…
+    private DeckFolder? _folder;                     // …a folder is open (root when on /decks)
+
+    private Guid? SelectedId => DeckId ?? FolderId ?? FlashcardService.RootId;
+
+    // Folder forms
+    private string _folderName = "";
+    private Guid? _folderParentId;
+    private string _folderRename = "";
+    private bool _renamingFolder;
+    private string? _folderError;
 
     // Deck form
     private bool _editingDeck;
     private string _deckName = "";
     private string _deckDescription = "";
     private string _deckColor = "#5E4690";
+    private Guid? _deckFolderId;
     private string? _deckError;
     private bool _confirmDelete;
 
@@ -226,17 +361,79 @@
         ResetCardForm();
         ResetDeckForm();
         _confirmDelete = false;
+        _renamingFolder = false;
+        _folderError = null;
+        // New decks/folders go into the folder you're looking at, by default.
+        _deckFolderId = _folderParentId = _folder?.Id == FlashcardService.RootId ? null : _folder?.Id ?? _selected?.FolderId;
     }
 
     private void Reload()
     {
-        _decks = Flashcards.GetAllDecks();
+        _library = Flashcards.GetLibrary();
+        _folderOptions = Flashcards.GetFolderOptions();
         _selected = DeckId.HasValue ? Flashcards.GetDeck(DeckId.Value) : null;
+        _folder = DeckId.HasValue ? null : Flashcards.FindItem(FolderId ?? FlashcardService.RootId) as DeckFolder;
     }
 
     // ───── Deck actions ─────
 
-    private void OpenDeck(Guid id) => Nav.NavigateTo($"/decks/{id}");
+    private static string Plural(int n, string word) => $"{n} {word}{(n == 1 ? "" : "s")}";
+
+    private void MoveDeck(ChangeEventArgs e)
+    {
+        if (_selected == null) return;
+        Guid? folderId = Guid.TryParse(e.Value?.ToString(), out var id) ? id : null;
+        Flashcards.MoveDeck(_selected.Id, folderId);
+        Reload();
+    }
+
+    // ───── Folder actions ─────
+
+    private void CreateFolder()
+    {
+        try
+        {
+            var folder = Flashcards.AddFolder(_folderName, _folderParentId);
+            _folderName = "";
+            Nav.NavigateTo($"/decks/folder/{folder.Id}");
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            _folderError = ex.Message;
+        }
+    }
+
+    private void StartRenameFolder()
+    {
+        if (_folder == null) return;
+        _folderRename = _folder.Name;
+        _folderError = null;
+        _renamingFolder = true;
+    }
+
+    private void RenameFolder()
+    {
+        if (_folder == null) return;
+        try
+        {
+            Flashcards.RenameFolder(_folder.Id, _folderRename);
+            _renamingFolder = false;
+            _folderError = null;
+            Reload();
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            _folderError = ex.Message;
+        }
+    }
+
+    private void DeleteFolder()
+    {
+        if (_folder == null) return;
+        var parent = _folder.ParentId;
+        Flashcards.DeleteFolder(_folder.Id);
+        Nav.NavigateTo(parent.HasValue ? $"/decks/folder/{parent}" : "/decks");
+    }
 
     private void SaveDeck()
     {
@@ -250,7 +447,7 @@
             }
             else
             {
-                var deck = Flashcards.AddDeck(_deckName, _deckDescription, _deckColor);
+                var deck = Flashcards.AddDeck(_deckName, _deckDescription, _deckColor, _deckFolderId);
                 Nav.NavigateTo($"/decks/{deck.Id}");
             }
         }
@@ -281,8 +478,9 @@
     private void DeleteDeck()
     {
         if (_selected == null) return;
+        var folderId = _selected.FolderId;
         Flashcards.DeleteDeck(_selected.Id);
-        Nav.NavigateTo("/decks");
+        Nav.NavigateTo(folderId.HasValue ? $"/decks/folder/{folderId}" : "/decks");
     }
 
     // ───── Card actions ─────

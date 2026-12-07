@@ -26,14 +26,16 @@ public class FlashcardServiceTests : IDisposable
     }
 
     [Fact]
-    public void FirstRun_SeedsSampleDeck_WithEveryCardType()
+    public void FirstRun_SeedsSampleFolder_WithEveryCardType()
     {
         var service = NewService();
 
-        var deck = Assert.Single(service.GetAllDecks());
-        Assert.Contains(deck.Cards, c => c is BasicCard);
-        Assert.Contains(deck.Cards, c => c is MultipleChoiceCard);
-        Assert.Contains(deck.Cards, c => c is TrueFalseCard);
+        var folder = Assert.IsType<DeckFolder>(Assert.Single(service.GetLibrary().Children));
+        Assert.Equal(2, folder.DeckCount);
+        var cards = folder.GetAllCards().ToList();
+        Assert.Contains(cards, c => c is BasicCard);
+        Assert.Contains(cards, c => c is MultipleChoiceCard);
+        Assert.Contains(cards, c => c is TrueFalseCard);
     }
 
     [Fact]
@@ -88,7 +90,7 @@ public class FlashcardServiceTests : IDisposable
         var service = NewService();
         var deck = service.AddDeck("Change", "", "#000000");
         var card = service.AddCard(deck.Id, new CardInput { Question = "Is C# typed?", Answer = "Yes" });
-        service.RecordAnswer(deck.Id, card.Id, correct: true);
+        service.RecordAnswer(card.Id, correct: true);
 
         var updated = service.UpdateCard(deck.Id, card.Id, new CardInput
         {

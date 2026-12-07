@@ -1,0 +1,38 @@
+@*
+    COMPOSITE PATTERN — CLIENT
+    Draws one library item, then calls itself for each child. It only uses the
+    IStudyItem interface: a Deck (Leaf) has no children, so the recursion stops
+    there; a DeckFolder (Composite) has children, so it keeps going. The same
+    few lines draw a tree of any depth.
+*@
+<li>
+    <a class="tree-row @(Item.Id == SelectedId ? "selected" : "")" href="@Links.Open(Item)"
+       style="padding-left:@(0.6 + Depth * 1.1)rem">
+        @if (Item.IsFolder)
+        {
+            <span class="tree-icon">📁</span>
+        }
+        else
+        {
+            <span class="dot" style="background:@Item.Color"></span>
+        }
+        <span class="tree-name" title="@Item.Name">@Item.Name</span>
+        <span class="tree-count">@Item.TotalCards</span>
+    </a>
+
+    @if (Item.Children.Count > 0)
+    {
+        <ul class="tree">
+            @foreach (var child in Item.Children)
+            {
+                <LibraryTree Item="child" Depth="Depth + 1" SelectedId="SelectedId" />
+            }
+        </ul>
+    }
+</li>
+
+@code {
+    [Parameter, EditorRequired] public IStudyItem Item { get; set; } = default!;
+    [Parameter] public int Depth { get; set; }
+    [Parameter] public Guid? SelectedId { get; set; }
+}

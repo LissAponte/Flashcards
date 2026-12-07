@@ -1,20 +1,20 @@
-@page "/study/{DeckId:guid}"
+@page "/study/{ItemId:guid}"
 @inject FlashcardService Flashcards
 @inject IEnumerable<IStudyOrderStrategy> Strategies
 
 <PageTitle>Study · Flashcards</PageTitle>
 
 <div class="study">
-@if (_deck == null)
+@if (_item == null)
 {
     <div class="panel empty">
-        Deck not found. <a href="/decks">Back to decks</a>
+        Deck or folder not found. <a href="/decks">Back to decks</a>
     </div>
 }
 else if (_queue.Count == 0)
 {
     <div class="panel empty">
-        This deck has no cards yet. <a href="@($"/decks/{_deck.Id}")">Add some</a>
+        @(_item.IsFolder ? "This folder" : "This deck") has no cards yet. <a href="@Links.Open(_item)">Add some</a>
     </div>
 }
 else if (_queue.IsFinished)
@@ -22,7 +22,7 @@ else if (_queue.IsFinished)
     @* ───────────── Results ───────────── *@
     <div class="panel" style="text-align:center">
         <h1>Session complete</h1>
-        <p class="subtle">@_deck.Name · @_queue.Strategy.Name</p>
+        <p class="subtle">@_item.Name · @_queue.Strategy.Name</p>
         <div class="stats" style="grid-template-columns:repeat(3,1fr)">
             <div class="stat"><b>@_session.CardsStudied</b><span>Cards</span></div>
             <div class="stat"><b>@_session.CorrectAnswers</b><span>Correct</span></div>
@@ -30,7 +30,7 @@ else if (_queue.IsFinished)
         </div>
         <div class="btn-row" style="justify-content:center">
             <button class="btn" @onclick="StartSession">Study again</button>
-            <a class="btn secondary" href="@($"/decks/{_deck.Id}")">Back to deck</a>
+            <a class="btn secondary" href="@Links.Open(_item)">Back to @(_item.IsFolder ? "folder" : "deck")</a>
         </div>
     </div>
 
@@ -123,9 +123,12 @@ else
 </div>
 
 @code {
-    [Parameter] public Guid DeckId { get; set; }
+    [Parameter] public Guid ItemId { get; set; }
 
-    private Deck? _deck;
+    // COMPOSITE PATTERN — CLIENT. This can be a single Deck (Leaf) or a whole
+    // DeckFolder (Composite). The page only uses the IStudyItem interface, so it
+    // studies both the same way.
+    private IStudyItem? _item;
 
     // STRATEGY PATTERN — the page owns a Context (StudyQueue) and hands it a strategy.
     // The page never sorts cards itself.
@@ -142,7 +145,7 @@ else
 
     protected override void OnParametersSet()
     {
-        _deck = Flashcards.GetDeck(DeckId);
+        _item = Flashcards.FindItem(ItemId);
         _queue = new StudyQueue(Strategies.First());   // default: the first registered strategy
         StartSession();
     }
@@ -159,9 +162,10 @@ else
 
     private void StartSession()
     {
-        if (_deck == null) return;
-        _queue.Load(_deck.Cards);   // the queue applies whichever strategy it holds
-        _session = new StudySession { DeckId = _deck.Id, DeckName = _deck.Name, OrderName = _queue.Strategy.Name };
+        if (_item == null) return;
+        // GetAllCards(): a deck returns its cards; a folder collects them from every deck inside it.
+        _queue.Load(_item.GetAllCards());   // the queue applies whichever strategy it holds
+        _session = new StudySession { DeckId = _item.Id, DeckName = _item.Name, OrderName = _queue.Strategy.Name };
         _missed.Clear();
         _sessionSaved = false;
         ShowCard();
@@ -191,7 +195,7 @@ else
     private void Record(bool correct)
     {
         var card = _queue.Current!;
-        Flashcards.RecordAnswer(_deck!.Id, card.Id, correct);
+        Flashcards.RecordAnswer(card.Id, correct);
         _session.CardsStudied++;
         if (correct) _session.CorrectAnswers++;
         else _missed.Add(card);

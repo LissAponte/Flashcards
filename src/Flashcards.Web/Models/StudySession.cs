@@ -4,6 +4,8 @@ namespace Flashcards.Web.Models;
 public class StudySession
 {
     public Guid Id { get; set; } = Guid.NewGuid();
+    // The deck OR folder that was studied (any IStudyItem). The names are kept
+    // as "Deck..." so sessions saved before folders existed still load.
     public Guid DeckId { get; set; }
     public string DeckName { get; set; } = string.Empty;
 

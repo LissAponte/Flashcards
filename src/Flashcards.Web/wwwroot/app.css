@@ -134,6 +134,33 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #b9a8e0; border-c
 .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
 .deck-list .name { font-weight: 600; }
 
+/* ---------- Library tree (Composite) ---------- */
+.tree { list-style: none; margin: 0; padding: 0; }
+.tree.root { margin-bottom: .25rem; }
+.tree-row {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .45rem .6rem;
+    border-radius: 8px;
+    color: var(--text);
+    text-decoration: none;
+}
+.tree-row:hover { background: #f4f1fa; }
+.tree-row.selected { background: #ebe4f8; font-weight: 600; }
+.tree-icon { width: 12px; text-align: center; font-size: .85rem; }
+.tree-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-count {
+    font-size: .75rem;
+    color: var(--muted);
+    background: #f1eef7;
+    border-radius: 999px;
+    padding: 0 .45rem;
+}
+.move-row { display: flex; align-items: center; gap: .5rem; margin-top: .25rem; }
+.move-row label { margin: 0; font-weight: 500; color: var(--muted); }
+.move-row select { width: auto; padding: .25rem .5rem; font-size: .88rem; }
+
 /* ---------- Card list ---------- */
 .card-list { display: grid; gap: .7rem; }
 .card-row {
